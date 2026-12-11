@@ -24,7 +24,8 @@ mod register;
 use interrupts::*;
 pub use interrupts::{
     Detect4D, Interrupt1, Interrupt2, InterruptConfig, InterruptMode, InterruptSource, IrqPin,
-    IrqPin1Config, IrqPin2Config, LatchInterruptRequest,
+    IrqPin1Config, IrqPin2Config, LatchInterruptRequest, HighPassFilterMode,
+    HighPassFilterFrequencyCutoff, HighPassFilterConfig,
 };
 
 use register::*;
@@ -62,7 +63,7 @@ pub struct Lis3dh<CORE> {
     core: CORE,
 }
 
-impl<I2C, E> Lis3dh<Lis3dhI2C<I2C>>
+impl<I2C, E: Debug> Lis3dh<Lis3dhI2C<I2C>>
 where
     I2C: I2c<Error = E>,
 {
@@ -102,7 +103,7 @@ where
     }
 }
 
-impl<SPI, ESPI> Lis3dh<Lis3dhSPI<SPI>>
+impl<SPI, ESPI: Debug> Lis3dh<Lis3dhSPI<SPI>>
 where
     SPI: SpiDevice<Error = ESPI>,
 {
@@ -484,6 +485,10 @@ where
             .await
     }
 
+    pub async fn configure_high_pass_filter(&mut self, high_pass_filter_config: HighPassFilterConfig) -> Result<(), Error<CORE::BusError>> {
+        self.register_set_bits(Register::CTRL2, high_pass_filter_config.to_bits()).await
+    }
+
     /// Set the minimum duration for the Interrupt event to be recognized.
     ///
     /// Example: the event has to last at least 25 miliseconds to be recognized.
@@ -671,7 +676,7 @@ where
 }
 
 pub trait Lis3dhCore {
-    type BusError;
+    type BusError: Debug;
 
     async fn write_register(
         &mut self,
@@ -716,7 +721,7 @@ pub struct Lis3dhI2C<I2C> {
     address: u8,
 }
 
-impl<I2C, E> Lis3dhCore for Lis3dhI2C<I2C>
+impl<I2C, E: Debug> Lis3dhCore for Lis3dhI2C<I2C>
 where
     I2C: I2c<Error = E>,
 {
@@ -767,7 +772,7 @@ pub struct Lis3dhSPI<SPI> {
     spi: SPI,
 }
 
-impl<SPI, ESPI> Lis3dhSPI<SPI>
+impl<SPI, ESPI: Debug> Lis3dhSPI<SPI>
 where
     SPI: SpiDevice<Error = ESPI>,
 {
@@ -807,7 +812,7 @@ where
     }
 }
 
-impl<SPI, ESPI> Lis3dhCore for Lis3dhSPI<SPI>
+impl<SPI, ESPI: Debug> Lis3dhCore for Lis3dhSPI<SPI>
 where
     SPI: SpiDevice<Error = ESPI>,
 {

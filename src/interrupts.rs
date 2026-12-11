@@ -217,6 +217,114 @@ impl InterruptConfig {
     }
 }
 
+#[derive(Debug, Copy, Clone)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[derive(Default)]
+pub enum HighPassFilterMode {
+    #[default]
+    NormalResetByReference = 0b00,
+    ReferenceSignalForFiltering = 0b01,
+    Normal = 0b10,
+    AutoResetOnInterrupt = 0b11,
+}
+
+impl HighPassFilterMode {
+    pub const fn from_bits(input: u8) -> Self {
+        match input & 0x3 {
+            0b00 => HighPassFilterMode::NormalResetByReference,
+            0b01 => HighPassFilterMode::ReferenceSignalForFiltering,
+            0b10 => HighPassFilterMode::Normal,
+            0b11 => HighPassFilterMode::AutoResetOnInterrupt,
+            _ => {
+                // change to unreachable when https://github.com/rust-lang/rust/issues/51999 is stable
+                HighPassFilterMode::AutoResetOnInterrupt
+            }
+        }
+    }
+    pub const fn to_bits(self) -> u8 {
+        match self {
+            HighPassFilterMode::NormalResetByReference => 0b00,
+            HighPassFilterMode::ReferenceSignalForFiltering => 0b01,
+            HighPassFilterMode::Normal => 0b10,
+            HighPassFilterMode::AutoResetOnInterrupt => 0b11,
+        }
+    }
+}
+
+/// High-pass filter cutoff frequency.
+/// Actual cutoff frequency depends on ODR (output data rate).
+/// See LIS3DH datasheet Table 27 for frequency values.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[derive(Default)]
+pub enum HighPassFilterFrequencyCutoff {
+    /// Lowest cutoff frequency
+    #[default]
+    Lowest = 0b00,
+    /// Low cutoff frequency
+    Low = 0b01,
+    /// Medium cutoff frequency
+    Medium = 0b10,
+    /// High cutoff frequency
+    High = 0b11,
+}
+
+impl HighPassFilterFrequencyCutoff {
+    pub const fn from_bits(input: u8) -> Self {
+        match input & 0x3 {
+            0b00 => HighPassFilterFrequencyCutoff::Lowest,
+            0b01 => HighPassFilterFrequencyCutoff::Low,
+            0b10 => HighPassFilterFrequencyCutoff::Medium,
+            0b11 => HighPassFilterFrequencyCutoff::High,
+            _ => {
+                // change to unreachable when https://github.com/rust-lang/rust/issues/51999 is stable
+                HighPassFilterFrequencyCutoff::High
+            }
+        }
+    }
+    pub const fn to_bits(self) -> u8 {
+        match self {
+            HighPassFilterFrequencyCutoff::Lowest => 0b00,
+            HighPassFilterFrequencyCutoff::Low => 0b01,
+            HighPassFilterFrequencyCutoff::Medium => 0b10,
+            HighPassFilterFrequencyCutoff::High => 0b11,
+        }
+    }
+}
+
+#[derive(Debug, Copy, Clone, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[doc(alias = "CTRL_REG2")]
+pub struct HighPassFilterConfig {
+    pub mode: HighPassFilterMode,    // 6, 7
+    pub frequency: HighPassFilterFrequencyCutoff,      // 4, 5
+    pub use_internal_filter: bool, // 3
+    pub enable_for_click: bool, // 2
+    pub enable_for_aoi_interrupt_2: bool, // 1
+    pub enable_for_aoi_interrupt_1: bool, // 0
+}
+
+impl HighPassFilterConfig {
+    pub const fn from_bits(input: u8) -> Self {
+        HighPassFilterConfig {
+            mode: HighPassFilterMode::from_bits(input >> 6),
+            frequency: HighPassFilterFrequencyCutoff::from_bits((input >> 4) & 0x3),
+            use_internal_filter: input & 0x8 > 0,
+            enable_for_click: input & 0x4 > 0,
+            enable_for_aoi_interrupt_2: input & 0x2 > 0,
+            enable_for_aoi_interrupt_1: input & 0x1 > 0,
+        }
+    }
+    pub const fn to_bits(self) -> u8 {
+        self.mode.to_bits() << 6
+            | self.frequency.to_bits() << 4
+            | (self.use_internal_filter as u8) << 3
+            | (self.enable_for_click as u8) << 2
+            | (self.enable_for_aoi_interrupt_2 as u8) << 1
+            | self.enable_for_aoi_interrupt_1 as u8
+    }
+}
+
 #[derive(Debug, Copy, Clone, Default)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[doc(alias = "CTRL_REG3")]
